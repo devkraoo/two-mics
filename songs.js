@@ -5,6 +5,7 @@ window.SONGS = [
 ["A Whole New World","Aladdin","Svf29xUzSUU bUh3NoPhMO8 ydM3ajNb2A8"],
 ["Someone to Spend Time With","Los Retros","NufXLXpchGw"],
 ["Moon Lovers","Leo Herca & Eva","2hMmd1NX6cU h5JIkCMIaQ4",35996772],
+["Something Stupid","Frank & Nancy Sinatra","zf8tcqvPXoM 20tWfDb4vCQ JpUnavabUKQ"],
 ["Lucky","Jason Mraz & Colbie Caillat","nUThjHxoPY8 AO3u621kITM y5FurG0GBuc"],
 ["Die With a Smile","Lady Gaga & Bruno Mars","hFHJi8NqQFY vXDtluF-Clk"],
 ["Perfect","Ed Sheeran","N9l6N-5glCo _UiGc-AdgoM"],
