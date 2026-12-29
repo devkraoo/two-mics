@@ -58,3 +58,18 @@ button.small,#swap{min-height:44px}
 #scene.kissing .ca{transform:rotate(-9deg)}#scene.kissing .cb{transform:rotate(9deg)}#scene.kissing .love{transform:scale(1.15)}
 .float{z-index:5}
 #vl{min-height:112px;display:grid;align-content:center;gap:8px}#vnow{font:bold italic 27px/1.15 Georgia,serif;color:var(--c);text-wrap:balance}#vnext{font:italic 18px/1.25 Georgia,serif;color:var(--c);opacity:.7}
+#check{gap:7px;color:var(--b);font-weight:600}
+#meter{height:7px;border-radius:8px;background:var(--line);overflow:hidden;width:75%;margin:auto}
+#meter i{display:block;height:100%;background:var(--b);transform-origin:left;transform:scaleX(0);transition:transform .1s}
+#monitor{width:18px;height:18px;vertical-align:middle;accent-color:var(--b)}
+#more summary{color:var(--a);font:bold italic 22px Georgia}
+#more[open]{display:grid;gap:12px}
+#play .who{color:var(--c);font-variant-numeric:tabular-nums;gap:6px}
+#play .pair{gap:5px}
+#play header .row{gap:4px}
+#play header button{padding:6px 10px}
+#voiceScore{color:var(--b);font-weight:700;font-variant-numeric:tabular-nums}
+#check label{justify-content:center;min-height:30px}
+.entry{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+#finds .videoChoice{display:block;font-size:14px;color:var(--soft);text-decoration:underline;padding:8px}
+#sing{width:100%;overflow-wrap:anywhere}

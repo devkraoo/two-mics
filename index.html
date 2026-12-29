@@ -117,30 +117,38 @@ main{position:relative;height:100%;overflow:auto;padding:calc(clamp(34px,7vh,70p
     <div class="row"><div class="link" id="link"></div><button class="main" id="share">Copy link</button></div>
     <p class="small soft" id="note">Keep this page open while they join.</p>
   </div>
+  <div id="check" class="stack">
+    <div id="micState">Checking microphone…</div>
+    <div id="meter"><i></i></div>
+    <button id="retryMic" hidden>Enable microphone</button>
+    <label class="small tick"><input type="checkbox" id="monitor"> Hear myself in headphones</label>
+  </div>
+  <details id="more"><summary>Pitch-scored duets & audio files</summary>
+  <button class="main" id="sing">Sing it</button>
+  <div class="panel" style="padding-block:6px"><div id="songs"></div></div>
+  <label class="tick"><input type="checkbox" id="guide" checked> Play the melody quietly to help me</label>
+  </details>
   <form id="choose" role="search">
     <h2>What’s our song?</h2>
     <input id="query" type="search" aria-label="Search songs" placeholder="Search a song or artist" enterkeyhint="search" autocomplete="off">
     <button class="main" id="search" hidden>Search every song</button>
+    <p>Tap a title for a scored duet. Choose Video to follow a sing-along instead.</p>
     <div id="finds" aria-live="polite"></div>
   </form>
-  <details id="more" hidden><summary>Try a warm-up or use an audio file</summary>
-  <div class="panel" style="padding-block:6px"><div id="songs"></div></div>
-  <label class="tick"><input type="checkbox" id="guide" checked> Play the melody quietly to help me</label>
-  <button class="main" id="sing">Sing it</button>
-  </details><p class="small soft" id="tip" style="text-align:center">Wear headphones to keep the music out of your mic.</p>
+<p class="small soft" id="tip" style="text-align:center">Wear headphones to keep the music out of your mic.</p>
   <button class="text" id="leave">Leave</button>
 </section>
 
 <section class="view" id="own" hidden>
-  <h2>Bring your own song</h2>
-  <p class="soft">Use an audio file you have. Karaoke or instrumental versions work best.</p>
-  <label>Audio file<input type="file" id="file" accept="audio/*,.mp3,.m4a,.wav"></label>
+  <h2>Set up your duet</h2>
+  <p class="soft">Sing a cappella with timed lyrics, or add a backing track. Your partner receives the lyrics and any file you choose.</p>
+  <label>Backing track · optional<input type="file" id="file" accept="audio/*,.mp3,.m4a,.wav"></label>
+  <label class="tick" hidden><input type="checkbox" id="soften"> Turn down the original singer (results vary)</label>
   <div class="row"><input class="grow" id="title" placeholder="Song title" aria-label="Song title"><input class="grow" id="artist" placeholder="Artist" aria-label="Artist"><button id="find">Find lyrics</button></div>
   <div id="hits"></div>
   <details><summary class="soft" style="cursor:pointer;min-height:32px">Paste timed lyrics instead</summary><textarea id="lrc" aria-label="Timed lyrics" placeholder="[00:12.40] First line&#10;[00:16.10] Second line"></textarea></details>
-  <div class="stack" id="lineBox" hidden><p class="small soft">Tap a line to change who sings it.</p><div id="lines"></div></div>
-  <label class="tick"><input type="checkbox" id="soften"> Turn down the original singer (results vary)</label>
   <div class="row"><button class="main grow" id="useOwn">Use this song</button><button id="backOwn">Back</button></div>
+  <div class="stack" id="lineBox" hidden><p class="small soft">Tap a line to change who sings it.</p><div id="lines"></div></div>
 </section>
 
 <section class="view" id="apple" hidden>
@@ -153,6 +161,7 @@ main{position:relative;height:100%;overflow:auto;padding:calc(clamp(34px,7vh,70p
 
 <section id="video" class="view" hidden>
   <h2 id="vt">Our duet</h2>
+  <div id="voiceScore" class="small"></div>
   <div id="screen"></div>
   <div id="vl" hidden><p id="vnow"></p><p id="vnext"></p></div>
   <p id="vs" role="status"></p>
@@ -281,12 +290,26 @@ async function openAudio(){
   if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();
     sendDest=ctx.createMediaStreamDestination()}
   ctx.resume();
-  if(mic)return;
+  if(mic?.getAudioTracks()[0]?.readyState==='live')return;
   try{
     mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}});
     ctx.resume().catch(()=>{});const s=ctx.createMediaStreamSource(mic);ana=ctx.createAnalyser();ana.fftSize=2048;buf=new Float32Array(2048);s.connect(ana);s.connect(sendDest);
+    monitorGain?.disconnect();monitorGain=ctx.createGain();monitorGain.gain.value=0;
+    s.connect(monitorGain).connect(ctx.destination);$('monitor').checked=false;
+    mic.getAudioTracks()[0].onended=()=>{ana=null;toast('Mic disconnected. Enable it again in the songbook.')};
   }catch(e){toast(isSecureContext?'No microphone, so you can watch and play along but not be heard. Allow the mic in your browser settings, then reload.':'The mic only works on an https link.',9000)}
 }
+let monitorGain;
+$('monitor').onchange=()=>{if(monitorGain)monitorGain.gain.setTargetAtTime($('monitor').checked ? .45 : 0,ctx.currentTime,.02)};
+$('retryMic').onclick=async()=>{$('retryMic').disabled=true;try{await openAudio()}finally{$('retryMic').disabled=false}};
+setInterval(()=>{
+  if($('lobby').hidden)return;
+  const h=hear(), live=ana&&ctx.state==='running'&&!mic.getAudioTracks()[0].muted;
+  $('retryMic').hidden=!!live;$('monitor').disabled=!live;
+  $('micState').textContent=!live?'Mic off · enable it to sing':h.m?'Voice detected': 'Mic on · sing to test';
+  $('meter').firstElementChild.style.transform='scaleX('+Math.sqrt(h.v)+')';
+  $('w'+me.toLowerCase()).firstElementChild.style.setProperty('--v',h.v);
+},120);
 const ACF=new Float32Array(1024);
 function hear(){ // returns {v: loudness 0..1, m: midi pitch or 0}
   if(!ana)return{v:0,m:0};
@@ -306,6 +329,7 @@ function tone(m,t,d,g,out,type='sine',attack=.012){
 }
 const keys=(m,t,d,g,out)=>{tone(m,t,d,g,out);tone(m+12,t,d*.5,g*.28,out);tone(m+19,t,d*.22,g*.12,out)};
 function band(s,at){
+  if(s.own&&!s.own.audio)return;
   master=ctx.createGain();master.gain.value=.8;master.connect(ctx.destination);guideGain=ctx.createGain();guideGain.gain.value=$('guide').checked?1:0;
   const ir=ctx.createBuffer(2,ctx.sampleRate*1.8,ctx.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**3}
   const rv=ctx.createConvolver(),wet=ctx.createGain(),bus=ctx.createGain();rv.buffer=ir;wet.gain.value=.22;bus.connect(master);bus.connect(rv);rv.connect(wet).connect(master);guideGain.connect(bus);
@@ -387,6 +411,12 @@ function got(d){
   case'ping':send({k:'pong',a:d.a,b:now()});break;
   case'pong':{const r=now()-d.a;if(r<bestRtt){bestRtt=r;offset=d.b-(d.a+now())/2}break}
   case'pick':if(d.id==='am'?am:d.id==='own'?own:BOOK.some(s=>s.id===d.id)){picked=d.id}swap=!!d.swap;if(!song)lobby();break;
+  case'vocal':{
+    const lines=d.lines.slice(0,400).map(l=>({t:num(l.t,0,3600),s:String(l.s).slice(0,200),p:isPart(l.p)}));
+    if(!lines.length||song||clip)break;
+    own={title:String(d.title).slice(0,80),lines,dur:num(d.dur,1,3700)};
+    partnerHas=true;picked='own';view('lobby');lobby();send({k:'have'});break}
+  case'coverage':if(clip&&d.id===clip){videoOther=d.s===null?null:num(d.s,0,100);paintVideoScore()}break;
   case'ownHead':{const n=num(d.size,1,4e7);incoming={title:String(d.title).slice(0,80),soften:!!d.soften,size:n,got:0,parts:[],lines:d.lines.slice(0,400).map(l=>({t:num(l.t,0,3600),s:String(l.s).slice(0,200),p:isPart(l.p)}))};break}
   case'ownPart':if(!incoming)break;{const x=new Uint8Array(d.data);incoming.parts.push(x);incoming.got+=x.length;if(incoming.got>incoming.size){incoming=null;break}
     toast(`Getting “${incoming.title}” ${Math.round(100*incoming.got/incoming.size)}%`);
@@ -407,7 +437,8 @@ function got(d){
   }
 }
 function shipOwn(){
-  partnerHas=false;if(!conn?.open||!own?.bytes)return;
+  partnerHas=false;if(!conn?.open||!own)return;
+  if(!own.bytes){send({k:'vocal',title:own.title,lines:own.lines,dur:own.dur});return}
   const u=own.bytes,S=65536;send({k:'ownHead',title:own.title,soften:own.soften,lines:own.lines,size:u.length});
   for(let i=0;i<u.length;i+=S)send({k:'ownPart',data:u.slice(i,i+S)});
 }
@@ -476,18 +507,20 @@ function lobby(){
   const wait=mode==='net'&&!conn?.open;
   $('invite').hidden=!wait;$('invite').querySelector('h2').textContent=me==='A'?'Send this link':'Joining the duet…';$('invite').querySelector('.row').hidden=me!=='A';
   if(me==='B'&&wait&&!left)$('note').textContent='Joining your duet…';
-  $('songs').innerHTML=[TOKEN?{id:'apple',title:'Apple Music',by:TOKEN?'Popular songs, your library, or search':'One-time setup needed'}:null,am?{id:'am',title:am.title,by:am.artist}:null,...BOOK,own?{id:'own',title:own.title,by:'Your song'}:null,{id:'add',title:own?'Use a different file':'Bring your own song',by:'Any audio file, with lyrics found for you'}].filter(Boolean)
+  $('songs').innerHTML=[TOKEN?{id:'apple',title:'Apple Music',by:TOKEN?'Popular songs, your library, or search':'One-time setup needed'}:null,am?{id:'am',title:am.title,by:am.artist}:null,...BOOK,own?{id:'own',title:own.title,by:own.audio?'Backing track · timing score':'A cappella · timing score'}:null,{id:'add',title:own?'Use a different file':'Bring your own song',by:'A cappella or with your backing track'}].filter(Boolean)
     .map(s=>`<button data-id="${s.id}" ${['add','apple'].includes(s.id)?'':`aria-pressed="${s.id===picked}"`}><span><b>${esc(s.title)}</b><span class="small soft">${esc(s.by)}</span></span>${['add','apple'].includes(s.id)?'':'<span class="mark"></span>'}</button>`).join('');
   $('swap').hidden=!$('more').open;
   $('share').textContent=navigator.share&&matchMedia('(pointer:coarse)').matches?'Invite your partner':'Copy invite link';
-  if(picked==='own'||picked==='am')$('more').open=true;
+  const custom=picked==='own'||picked==='am';
+  if(custom)$('more').open=true;
+  $('guide').parentElement.hidden=custom;
   const sending=picked==='own'&&mode==='net'&&!partnerHas&&!wait;
   const am0=picked==='am'&&!wait,sign=am0&&!mk?.isAuthorized,hold=am0&&!sign&&(!amReady||mode==='net'&&!partnerAm);
-  $('sing').disabled=wait||sending||hold;$('sing').textContent=wait?(me==='A'?'Waiting for your partner':'Connecting'):sign?'Connect my Apple Music':hold?(amReady?`Waiting for ${names[other()]||'your partner'} to connect Apple Music`:'Loading the song…'):sending?'Sending them the song…':'Sing it';
+  $('sing').disabled=wait||sending||hold;$('sing').textContent=wait?(me==='A'?'Waiting for your partner':'Connecting'):sign?'Connect my Apple Music':hold?(amReady?`Waiting for ${names[other()]||'your partner'} to connect Apple Music`:'Loading the song…'):sending?'Sending them the song…':'Sing '+(picked==='own'?own?.title:picked==='am'?am?.title:BOOK.find(b=>b.id===picked)?.title);
   const first=picked==='am'?am?.lines[0]?.p:picked==='own'?own?.lines[0]?.p:'A', starter=names[swap?flip(first==='AB'?'A':first||'A'):(first==='AB'?'A':first||'A')];
   $('swap').title=starter?`${starter} starts`:'';
 }
-$('songs').onclick=e=>{const id=e.target.closest('button')?.dataset.id;if(!id)return;if(id==='add'){view('own');return}if(id==='apple'){openApple();return}if(id===picked)return;picked=id;send({k:'pick',id,swap});if(id==='own'&&!partnerHas&&own?.bytes)shipOwn();if(id==='am'&&!partnerAm)send({k:'am',am});lobby()};
+$('songs').onclick=e=>{const id=e.target.closest('button')?.dataset.id;if(!id)return;if(id==='add'){setupTrack();return}if(id==='apple'){openApple();return}if(id===picked)return;picked=id;send({k:'pick',id,swap});if(id==='own'&&!partnerHas&&own)shipOwn();if(id==='am'&&!partnerAm)send({k:'am',am});lobby()};
 $('swap').onclick=()=>{swap=!swap;send({k:'pick',id:picked,swap});lobby();toast(swap?`${names.B||'Your partner'} takes the first part`:`${names.A||'You'} takes the first part`)};
 $('guide').onchange=()=>{if(guideGain)guideGain.gain.value=$('guide').checked?1:0};
 $('share').onclick=async()=>{const url=$('link').textContent;
@@ -519,10 +552,13 @@ function videoId(value){
   }catch{return ''}
 }
 const KEY=window.YOUTUBE_SEARCH_KEY||'';
-const BOOKLET=[...(window.SONGS||[]).map(([title,by,ids,lrc])=>({title,by,lrc,ids:ids.split(' ')})),...BOOK.map(b=>({title:b.title,by:'A little classic, scored on pitch',own:b.id}))];
+const BOOKLET=[...(window.SONGS||[]).map(([title,by,ids,lrc])=>({title,by,lrc,catalog:true,ids:ids?ids.split(' '):[],vocal:!ids})),...BOOK.map(b=>({title:b.title,by:'A little classic, scored on pitch',own:b.id}))];
 const fold=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 let shownSongs=[];
-function row(x,i){return`<button type="button" data-i="${i}"><i class="disc ${x.own?'AB':i%2?'B':'A'}"></i><span><b>${esc(x.title)}</b><small>${esc(x.by)}</small></span></button>`}
+function row(x,i){
+  const video=x.catalog&&!x.vocal?`<button class="videoChoice" type="button" data-i="${i}" aria-label="Play video for ${esc(x.title)}">Video</button>`:'';
+  return `<div class="entry"><button type="button" data-i="${i}"><i class="disc ${x.own?'AB':i%2?'B':'A'}"></i><span><b>${esc(x.title)}</b><small>${esc(x.by)}${x.vocal?' · Scored duet':''}</small></span></button>${video}</div>`
+}
 function filter(){
   const q=fold($('query').value),all=q.split(' ');
   const hit=q?BOOKLET.filter(x=>{const t=fold(x.title+' '+x.by);return all.every(w=>t.includes(w))}):BOOKLET;
@@ -542,9 +578,10 @@ async function searchHere(q){ // only with a YouTube search key in config.js
 }
 $('query').oninput=()=>{queued='';filter()};
 $('choose').onsubmit=e=>{e.preventDefault();$('query').blur();const q=$('query').value.trim(),id=videoId(q);if(id)return pickSong({ids:[id]});if(KEY&&q)searchHere(q)};
-$('finds').onclick=e=>{const b=e.target.closest('button');if(b)pickSong(shownSongs[b.dataset.i])};
+$('finds').onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=shownSongs[b.dataset.i];if(x.catalog&&!b.classList.contains('videoChoice'))setupTrack(x);else pickSong(x)};
 function pickSong(x){
   $('query').blur();
+  if(x.vocal){setupTrack(x);return}
   if(x.own){if(!linked())return toast('Invite your partner first, then tap it again.');picked=x.own;send({k:'pick',id:picked,swap});launch();return}
   if(!linked()){queued=x.ids[0];return toast(me==='A'&&!names.B?`Saved “${x.title||'your song'}”. It opens when they join.`:'Saved. It opens when you’re both connected.')}
   selectVideo(x.ids[0]);
@@ -575,7 +612,7 @@ function statusVideo(text,button){
 }
 async function openVideo(id){
   if(clip)closeVideo();
-  queued='';clip=id;$('vt').textContent=known(id)?.title||'Our duet';$('love').hidden=mode==='one';
+  resetVideoScore();queued='';clip=id;$('vt').textContent=known(id)?.title||'Our duet';$('love').hidden=mode==='one';
   view('video');statusVideo('Getting your song…');sheet=[];$('vl').hidden=true;
   const lrc=known(id)?.lrc;if(lrc)fetch('https://lrclib.net/api/get/'+lrc).then(x=>x.ok?x.json():0).then(x=>{if(clip===id&&x?.syncedLyrics){sheet=parse(x.syncedLyrics);$('vl').hidden=false}}).catch(()=>{});
   const frame=document.createElement('div');$('screen').append(frame);
@@ -608,9 +645,21 @@ async function openVideo(id){
     }})
   }catch{fail()}
 }
+let videoTicks=0,videoVoiced=0,videoOther=null;
+function resetVideoScore(){videoTicks=videoVoiced=0;videoOther=null;paintVideoScore()}
+function coverage(){return videoTicks?Math.round(100*videoVoiced/videoTicks):null}
+function paintVideoScore(){
+  const label=n=>n===null?'—':n+'%';
+  $('voiceScore').textContent='Voice time · '+(mode==='one'?'Shared mic ':'You ')+label(coverage())+(mode==='net'?'  /  '+names[other()]+' '+label(videoOther):'');
+}
+setInterval(()=>{
+  if(!clip||!rolling||!running||player?.getPlayerState()!==1||!ana)return;
+  videoTicks++;if(hear().m)videoVoiced++;
+  paintVideoScore();if(videoTicks%4===0)send({k:'coverage',id:clip,s:coverage()})
+},100);
 function endVideo(){
   clearTimeout(timer);running=rolling=primed=partnerReady=false;player?.pauseVideo();
-  statusVideo('Both tap play to go again.','Play');showKiss()
+  send({k:'coverage',id:clip,s:coverage()});statusVideo('Both tap play to go again.','Play');showKiss()
 }
 function startTogether(){
   if(!primed||running||mode==='net'&&(!partnerReady||me!=='A'))return;
@@ -638,7 +687,7 @@ let held={A:false,B:false},kissT,kissed=false,touches=new Map();
 const holdText=()=>held.A&&held.B?'':mode==='one'?'Each hold a cherry.':held[me]?'Now you wait for them…':held[other()]?'They’re leaning in. Hold your cherry too.':'Both hold your cherry.';
 function showKiss(){
   if(!$('kiss').hidden)return;held={A:false,B:false};touches.clear();kissed=false;clearTimeout(kissT);
-  $('scene').className='';$('kt').textContent='That was lovely';$('ks').textContent=holdText();$('encore').hidden=!clip;view('kiss');
+  $('scene').className='';$('kt').textContent=clip?$('voiceScore').textContent:'That was lovely';$('ks').textContent=holdText();$('encore').hidden=!clip;view('kiss');
 }
 function hold(p,on){
   if($('kiss').hidden||held[p]===on)return;held[p]=on;$('scene').classList.toggle('in'+p,on);clearTimeout(kissT);
@@ -653,7 +702,7 @@ $('scene').onpointerup=$('scene').onpointercancel=e=>{const p=touches.get(e.poin
 $('scene').oncontextmenu=e=>e.preventDefault();
 $('scene').onkeydown=e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();for(const p of mode==='one'?['A','B']:[me])mine(p,true)}};
 $('scene').onkeyup=$('scene').onblur=()=>{for(const p of mode==='one'?['A','B']:[me])if(held[p]&&!touches.size)mine(p,false)};
-$('encore').onclick=()=>{transmit('again');view('video')};
+$('encore').onclick=()=>{transmit('again');resetVideoScore();view('video')};
 $('another').onclick=()=>{if(clip){transmit('close');closeVideo()}else{send({k:'lobby'});view('lobby');lobby()}};
 $('sweet').onclick=()=>{send({k:'kiss'});showKiss()};
 function videoMessage(d){
@@ -669,7 +718,7 @@ function videoMessage(d){
   if(d.action==='pause')pauseVideo();
   if(d.action==='resume'){running=true;player.seekTo(num(d.time,0,86400),true);player.playVideo()}
   if(d.action==='end'&&!$('video').hidden)endVideo();
-  if(d.action==='again')view('video');
+  if(d.action==='again'){resetVideoScore();view('video')}
   if(d.action==='clock'&&me==='B'&&running&&player.getPlayerState()===1&&Math.abs(player.getCurrentTime()-d.time)>1.2)player.seekTo(num(d.time,0,86400),true)
 }
 let sheet=[];
@@ -688,28 +737,51 @@ document.addEventListener('visibilitychange',()=>{
 
 /* ---------- Your own song ---------- */
 let draft=[],hits=[];
+let setupId=0;
+async function setupTrack(x){
+  const id=++setupId;$('find').disabled=false;
+  $('file').value=$('lrc').value='';$('soften').checked=false;$('soften').parentElement.hidden=true;
+  $('title').value=x?.title||'';$('artist').value=x?.by||'';
+  draft=[];showLines();view('own');$('hits').textContent='';
+  if(!x)return;
+  if(!x.lrc){$('find').click();return}
+  $('hits').textContent='Loading timed lyrics…';
+  try{
+    const res=await fetch('https://lrclib.net/api/get/'+x.lrc);
+    const lines=parse((await res.json()).syncedLyrics);
+    if(!lines.length)throw Error();
+    if(id!==setupId)return;
+    draft=lines;showLines();$('hits').textContent='Lyrics ready · trade lines, then finish together.';
+  }catch{if(id===setupId)$('find').click()}
+}
 function parse(txt){
   const out=[];for(const r of txt.split(/\r?\n/)){const s=r.replace(/\[[^\]]*\]|<[^>]*>/g,'').trim();if(!s)continue;for(const m of r.matchAll(/\[(\d+):(\d+(?:[.:]\d+)?)\]/g))out.push({t:+m[1]*60+ +m[2].replace(':','.'),s})}
   out.sort((a,b)=>a.t-b.t);out.forEach((l,i)=>l.p=i>=out.length-4?'AB':Math.floor(i/2)%2?'B':'A');return out;
 }
 function showLines(){$('lineBox').hidden=!draft.length;$('lines').innerHTML=draft.map((l,i)=>`<button data-i="${i}" class="${l.p}"><span>${esc(l.s)}</span><small>${l.p==='AB'?'Both':esc(names[l.p]||'Partner')}</small></button>`).join('')}
 $('lines').onclick=e=>{const b=e.target.closest('button');if(!b)return;const l=draft[b.dataset.i];l.p={A:'B',B:'AB',AB:'A'}[l.p];b.className=l.p;b.lastChild.textContent=l.p==='AB'?'Both':names[l.p]||'Partner'};
-$('lrc').oninput=()=>{draft=parse($('lrc').value);showLines()};
-$('file').onchange=()=>{const f=$('file').files[0];if(!f||$('title').value)return;const p=f.name.replace(/\.[^.]+$/,'').replace(/[_]+/g,' ').replace(/[([].*?[)\]]/g,'').split(' - ');$('title').value=p.at(-1).trim();if(p[1])$('artist').value=p[0].trim()};
+$('lrc').oninput=()=>{setupId++;$('find').disabled=false;$('hits').textContent='';draft=parse($('lrc').value);showLines()};
+$('file').onchange=()=>{const f=$('file').files[0];$('soften').parentElement.hidden=!f;if(!f||$('title').value)return;const p=f.name.replace(/\.[^.]+$/,'').replace(/[_]+/g,' ').replace(/[([].*?[)\]]/g,'').split(' - ');$('title').value=p.at(-1).trim();if(p[1])$('artist').value=p[0].trim()};
 $('find').onclick=async()=>{
-  const t=$('title').value.trim();if(!t){$('title').focus();return}
+  const request=++setupId;const t=$('title').value.trim();if(!t){$('title').focus();return}
   $('find').disabled=true;$('hits').textContent='Looking for lyrics…';
   try{const u=new URLSearchParams({track_name:t});if($('artist').value.trim())u.set('artist_name',$('artist').value.trim());
-    const r=await fetch('https://lrclib.net/api/search?'+u);if(!r.ok)throw 0;hits=(await r.json()).filter(x=>x.syncedLyrics).slice(0,8);
+    const r=await fetch('https://lrclib.net/api/search?'+u);if(!r.ok)throw 0;const data=await r.json();if(request!==setupId)return;hits=data.filter(x=>x.syncedLyrics).slice(0,8);
     $('hits').innerHTML=hits.map((h,i)=>`<button data-i="${i}">${esc(h.trackName)}, ${esc(h.artistName)} (${Math.floor(h.duration/60)}:${String(Math.round(h.duration%60)).padStart(2,'0')})</button>`).join('')||'No timed lyrics found. Check the spelling, or paste them below.';
-  }catch{$('hits').textContent='The lyrics service didn’t answer. Try again, or paste them below.'}
+  }catch{if(request!==setupId)return;$('hits').textContent='The lyrics service didn’t answer. Try again, or paste them below.'}
   $('find').disabled=false};
 $('hits').onclick=e=>{const b=e.target.closest('button');if(!b)return;draft=parse(hits[b.dataset.i].syncedLyrics);$('hits').textContent='';showLines()};
 $('backOwn').onclick=()=>{view('lobby');lobby()};
 $('useOwn').onclick=async()=>{
-  const f=$('file').files[0];if(!f)return toast('Choose an audio file first');if(f.size>3e7)return toast('That file is over 30 MB. Use a smaller one, like an MP3.');if(!draft.length)return toast('Add the lyrics first: find them or paste them.');
+  const f=$('file').files[0];if(!f){
+    if(!draft.length)return toast('Find timed lyrics or paste them first.');
+    const lines=draft.map(l=>({...l,t:l.t-draft[0].t}));
+    own={title:$('title').value.trim()||'A cappella',lines,dur:lines.at(-1).t+Math.max(4,lines.at(-1).s.length*.13+1)};
+    picked='own';shipOwn();view('lobby');lobby();return
+  }if(f.size>3e7)return toast('That file is over 30 MB. Use a smaller one, like an MP3.');if(!draft.length)return toast('Find timed lyrics or paste them first.');
   $('useOwn').disabled=true;
   try{const b=await f.arrayBuffer(),bytes=new Uint8Array(b.slice(0)),audio=await ctx.decodeAudioData(b);
+    if(draft[0].t>=audio.duration){$('useOwn').disabled=false;return toast('The first line starts after this audio ends. Check the lyrics.')}
     own={title:$('title').value.trim()||f.name,soften:$('soften').checked,lines:draft.map(l=>({...l})).filter(l=>l.t<audio.duration),audio,bytes,dur:audio.duration};picked='own';shipOwn();view('lobby');lobby();
   }catch{toast('This browser can’t play that file. Try an MP3.')}
   $('useOwn').disabled=false};
@@ -731,7 +803,7 @@ function judge(t,h,dt){ // each phone scores only its own singer
   const T=t-.1,mine=mode==='one'?['A','B']:[me];if(!ana)return;
   const mark=(p,ok)=>{pts[p][0]+=ok*dt;pts[p][1]+=dt;score[p]=pts[p][0]/pts[p][1]};
   if(song.notes.length){const n=song.notes.find(n=>T>=n.t&&T<n.e);if(!n)return;let ok=0;if(h.m){const d=Math.abs(((h.m-n.m)%12+18)%12-6);ok=d<.8?1:d<2?1-(d-.8)/1.2:0}for(const p of mine)if(sings(n,p))mark(p,ok)}
-  else{const l=song.lines.find(l=>T>=l.t+nudge&&T<l.e+nudge);if(l)for(const p of mine)if(sings(l,p))mark(p,h.v>.06?1:0)}
+  else{const l=song.lines.find(l=>T>=l.t+nudge&&T<l.e+nudge);if(l)for(const p of mine)if(sings(l,p))mark(p,h.m?1:0)}
 }
 function frame(){
   if(!song)return;const t=pos();if(!song)return;
@@ -741,7 +813,10 @@ function frame(){
     for(const p of who==='AB'?['A','B']:[who])level[p]=h.v;if(mode==='one'&&who!=='AB')level[flip(who)]=0;
     if(h.m)trail[who==='AB'?'A':who].push([t-.1,h.m]);judge(t,h,dt);
     if(mode==='net')send({k:'v',t:t-.1,v:h.v,m:h.m,s:score[me]});
-    for(const[p,x]of[['A','pa'],['B','pb']])$(x).firstElementChild.style.setProperty('--v',level[p])}
+    for(const p of ['A','B']){
+      const el=$('p'+p.toLowerCase());el.firstElementChild.style.setProperty('--v',level[p]);
+      el.lastElementChild.textContent=names[p]+' · '+(score[p]===null?'—':Math.round(score[p]*100));
+    }}
   words(t);roll(t);raf=requestAnimationFrame(frame);
 }
 function words(t){
@@ -759,6 +834,11 @@ function roll(t){
   const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H);
   const px=clamp(W/7,62,130),X=W*.3,ms=song.notes.map(n=>n.m),lo=ms.length?Math.min(...ms)-3:52,hi=ms.length?Math.max(...ms)+3:76,mid=(lo+hi)/2,y=m=>H-(m-lo)/(hi-lo)*H,x=s=>X+(s-t)*px,h=clamp(H/(hi-lo)*1.5,9,20);
   g.globalAlpha=.4;g.fillStyle=COL.AB;g.fillRect(X-.75,0,1.5,H);
+  if(!ms.length)for(const l of song.lines){
+    const a=x(l.t+nudge),b=x(l.e+nudge);if(b<0||a>W)continue;
+    g.fillStyle=COL[l.p];g.globalAlpha=.13;g.fillRect(a,H*.2,b-a,H*.6);
+    g.globalAlpha=.7;g.fillRect(a,H*.8,b-a,3);
+  }
   for(const n of song.notes){const a=x(n.t),b=x(n.e);if(b<-20||a>W+20)continue;g.globalAlpha=n.e<t?.16:n.t<=t?1:.5;g.fillStyle=COL[n.p];g.beginPath();const w=Math.max(h,b-a-2);if(g.roundRect)g.roundRect(a,y(n.m)-h/2,w,h,h/2);else g.rect(a,y(n.m)-h/2,w,h);g.fill()}
   for(const p of['A','B']){const tr=trail[p];while(tr.length&&tr[0][0]<t-8)tr.shift();g.strokeStyle=COL[p];g.lineWidth=5;g.lineCap=g.lineJoin='round';g.globalAlpha=.95;let last=null;g.beginPath();
     for(const[s,m0]of tr){const near=song.notes.find(n=>s>=n.t-.05&&s<n.e+.05)?.m??mid;const m=m0+12*Math.round((near-m0)/12),q=[x(s),y(m)];if(last&&s-last[0]<.22&&Math.abs(m-last[1])<5)g.lineTo(...q);else{g.moveTo(...q);g.lineTo(q[0]+.1,q[1])}last=[s,m]}g.stroke()}
@@ -780,7 +860,7 @@ function results(){
   $('etitle').textContent=`${names.A} and ${names.B}, “${finals.title}”`;$('total').textContent=T??'';$('total').hidden=T===null;
   $('verdict').textContent=T===null?'That’s a wrap':T>=80?'A standing ovation':T>=60?'You two sound good together':T>=35?'The crowd is warming up':'Brave. Sing it again';
   $('bars').innerHTML=['A','B'].map(p=>{const s=finals[p];return`<div class="bar ${p}"><b>${esc(names[p])}</b><div><i style="width:${s===null?0:Math.round(s*100)}%"></i></div><span>${s===null?'No mic':Math.round(s*100)}</span></div>`}).join('');
-  $('how').textContent=T===null?'':finals.pitch?'Scored on hitting the right notes, in any octave.':'Your own songs are scored on coming in on time, since there’s no melody to compare with.';
+  $('how').textContent=T===null?'':finals.pitch?'Scored on hitting the right notes, in any octave.':'Score out of 100 · how much of your assigned lines had a detectable singing voice. Shared lines count for both.';
 }
 $('again').onclick=()=>{if(!linked()){view('lobby');lobby();return}swap=!swap;launch()};
 $('other').onclick=()=>{view('lobby');lobby()};
