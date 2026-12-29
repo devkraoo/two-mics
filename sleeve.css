@@ -1,0 +1,60 @@
+:root{color-scheme:light;--stage:#fff3d9;--cream:#491d16;--soft:#704336;--a:#bf221c;--b:#226046;--line:#64281344;--serif:Georgia,serif}
+body{background:radial-gradient(ellipse at center,#fff7e4,transparent 75%),var(--stage);font-family:system-ui}
+main{padding-block:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-bottom))}
+#home,#lobby{max-width:460px;text-align:center}
+#home{gap:12px}
+#home h1,h2,#verdict{font:bold italic clamp(38px,10vw,56px)/1 Georgia;letter-spacing:-.06em;color:var(--a)}
+#home h1{font-size:min(21vw,102px);transform:rotate(-5deg);margin-bottom:12px}
+#home img{width:min(89%,39svh);align-self:center;margin-bottom:6px}
+#home .stack{margin:16px auto 0;width:min(100%,340px);gap:5px}
+#sub{font:italic 22px/1.25 Georgia;max-width:310px;align-self:center}
+button.main,button.main:hover:not(:disabled),#toast{background:var(--a);color:#fff9e9;border:none}
+button.main{min-height:54px;font-size:18px}
+input,textarea,.link{background:#fff9ed;border-radius:12px}
+input::placeholder,textarea::placeholder{color:#846456}
+.panel{padding:0;border:0;background:none}
+#invite .row,#share{width:100%}
+#invite h2,#link{display:none}
+#lobby:before,#end:before,#video:before,#own:before{content:'';background:url(cherries.svg) center/contain no-repeat;height:clamp(62px,14svh,140px);flex:none}
+#lobby:has(details[open]):before{display:none}
+#choose{display:grid;gap:14px;padding-block:20px;border-block:1px solid var(--line)}
+#choose p,#tip{font-size:15px;color:var(--soft)}
+summary{cursor:pointer;padding:12px 0}
+#video{text-align:center}
+#screen iframe{width:100%;aspect-ratio:16/9;height:auto;min-height:205px;border:none;display:block}
+#video .row{justify-content:center}
+#toast{pointer-events:none}
+button.small,#swap{min-height:44px}
+#heart svg{fill:var(--a)}
+#songs button[aria-pressed=true] .mark{background:var(--a)}
+#songs b{overflow-wrap:anywhere}
+#video h2{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference){.view{animation:rise .32s ease-out}@keyframes rise{from{opacity:.4;transform:translateY(8px)}}}
+#sub{text-wrap:balance}#home h1{font-size:min(18vw,86px);white-space:nowrap} #home img{width:min(96%,42svh)}
+.pair .B{grid-column:3}
+#tip{text-wrap:balance}
+#lobby:has(details[open]) #choose{display:none}
+#lobby:has(details[open]) #tip{display:none}
+#tabs [aria-pressed=true]{color:var(--stage)}
+#invite h2:only-child{display:block}
+#video .main{width:100%}
+
+#finds{display:grid;gap:2px;text-align:left}#finds p{padding:8px 4px}
+#finds button{display:grid;grid-template-columns:56px 1fr;gap:14px;align-items:center;text-align:left;border:0;border-radius:16px;background:none;padding:7px}
+#finds button:hover{background:#fff9ed}
+#finds b{display:block;font:bold italic 20px/1.15 Georgia,serif;letter-spacing:-.02em;overflow-wrap:anywhere}#finds small{color:var(--soft);font-size:14px}
+.disc{width:56px;height:56px;border-radius:50%;background:radial-gradient(circle,var(--stage) 0 7%,var(--c) 8% 36%,#0000 37%),repeating-radial-gradient(circle,#321411 0 2px,#4a211b 3px 4px)}
+#finds button:active .disc{transform:rotate(50deg)}.disc{transition:transform .3s}
+#choose{padding-top:18px;border-bottom:0}
+#query{font-size:18px;min-height:54px;padding-inline:20px;border-radius:99px;-webkit-appearance:none}
+#kiss{text-align:center;max-width:460px;gap:14px}
+#kt{font-size:clamp(42px,12vw,58px)}#ks{font:italic 21px/1.3 Georgia,serif;min-height:28px}
+#scene{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:pointer;border-radius:28px}
+#scene svg{width:min(100%,46svh);display:block;margin:auto;overflow:visible}
+#scene .cherry{transform-origin:198px 24px;transition:transform .55s cubic-bezier(.3,1.4,.5,1)}
+#scene .shut,#scene.inA .ca .open,#scene.inB .cb .open{display:none}#scene.inA .ca .shut,#scene.inB .cb .shut{display:block}
+#scene.inA .ca{transform:rotate(-7deg)}#scene.inB .cb{transform:rotate(7deg)}
+#scene .love{transform-origin:180px 140px;transform:scale(0);transition:transform .5s cubic-bezier(.3,1.7,.5,1)}
+#scene.kissing .ca{transform:rotate(-9deg)}#scene.kissing .cb{transform:rotate(9deg)}#scene.kissing .love{transform:scale(1.15)}
+.float{z-index:5}
+#vl{min-height:112px;display:grid;align-content:center;gap:8px}#vnow{font:bold italic 27px/1.15 Georgia,serif;color:var(--c);text-wrap:balance}#vnext{font:italic 18px/1.25 Georgia,serif;color:var(--c);opacity:.7}
