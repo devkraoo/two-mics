@@ -508,7 +508,7 @@ $('go').onclick=async()=>{
   view('lobby');lobby();
 };
 /* User-selected videos stay inside YouTube's official player. */
-let clip='',queued='',player,primed=false,partnerReady=false,running=false,ytApi,timer,deadline;
+let clip='',queued='',player,primed=false,partnerReady=false,running=false,rolling=false,ytApi,timer,deadline;
 $('more').ontoggle=()=>{$('swap').hidden=!$('more').open};
 function videoId(value){
   try{
@@ -567,7 +567,7 @@ function loadPlayer(){
   })
 }
 function closeVideo(){
-  clearTimeout(timer);clearTimeout(deadline);clip='';running=primed=partnerReady=false;
+  clearTimeout(timer);clearTimeout(deadline);clip='';running=rolling=primed=partnerReady=false;
   player?.destroy();player=null;$('screen').replaceChildren();view('lobby');lobby()
 }
 function statusVideo(text,button){
@@ -599,16 +599,17 @@ async function openVideo(id){
             statusVideo('Waiting for your partner…');startTogether();return
           }
           if(!running){player.pauseVideo();return}
-          statusVideo('Trade lines and follow the video.',mode==='one'?'Pause':'Pause for both')
+          rolling=true;statusVideo('Trade lines and follow the video.',mode==='one'?'Pause':'Pause for both')
         }
-        if(e.data===2&&running&&!timer){transmit('pause');pauseVideo()}
+        if(e.data===2&&running&&rolling)setTimeout(()=>{ // only a pause that sticks counts, not one left over from getting ready or seeking
+            if(e.target===player&&running&&rolling&&player.getPlayerState()===2){transmit('pause');pauseVideo()}},500)
         if(e.data===0&&running){transmit('end');endVideo()}
       }
     }})
   }catch{fail()}
 }
 function endVideo(){
-  clearTimeout(timer);running=false;primed=partnerReady=false;player?.pauseVideo();
+  clearTimeout(timer);running=rolling=primed=partnerReady=false;player?.pauseVideo();
   statusVideo('Both tap play to go again.','Play');showKiss()
 }
 function startTogether(){
@@ -616,11 +617,11 @@ function startTogether(){
   const at=now()+900;transmit('go',at);scheduleVideo(at)
 }
 function scheduleVideo(at){
-  running=true;statusVideo('Here we go…');
+  running=true;rolling=false;statusVideo('Here we go…');
   timer=setTimeout(()=>{timer=null;player.seekTo(0,true);player.playVideo()},clamp(at-now(),0,2000))
 }
 function pauseVideo(){
-  clearTimeout(timer);running=false;player.pauseVideo();statusVideo('Paused','Resume together')
+  clearTimeout(timer);running=rolling=false;player.pauseVideo();statusVideo('Paused','Resume together')
 }
 $('ready').onclick=()=>{
   ctx?.resume();
